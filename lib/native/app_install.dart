@@ -17,28 +17,39 @@
 ///   when the handoff itself fails — that message is what the UI shows.
 /// - `openInstallSettings` -> opens the per-app "Install unknown apps"
 ///   system page, for when `canInstall` is false.
+///
+/// Android-only by nature: iOS apps cannot self-install updates (that
+/// goes through the App Store, TestFlight, or a sideloading tool), so
+/// off Android every call is a no-op and the update UI has nothing to
+/// offer there.
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 class AppInstall {
   static const MethodChannel _channel =
       MethodChannel('com.vloeibaarglas.gw2tp/install');
 
+  static bool get _isAndroid => defaultTargetPlatform == TargetPlatform.android;
+
   /// The platform cache dir, or null when the channel has no answer
   /// (tests without the mock, old builds). Callers fall back to
   /// Directory.systemTemp then.
   static Future<String?> get cacheDir async {
+    if (!_isAndroid) return null;
     final value = await _channel.invokeMethod<String>('cacheDir');
     return value;
   }
 
   static Future<bool> get canInstall async {
+    if (!_isAndroid) return false;
     final value = await _channel.invokeMethod<bool>('canInstall');
     return value ?? false;
   }
 
   static Future<bool> installApk(String path) async {
+    if (!_isAndroid) return false;
     final value = await _channel.invokeMethod<bool>(
       'installApk',
       {'path': path},
@@ -47,6 +58,7 @@ class AppInstall {
   }
 
   static Future<bool> openInstallSettings() async {
+    if (!_isAndroid) return false;
     final value = await _channel.invokeMethod<bool>('openInstallSettings');
     return value ?? false;
   }

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 /// Tiny native bridge replacing the unmaintained `disable_battery_optimization`
@@ -12,11 +13,19 @@ import 'package:flutter/services.dart';
 ///
 /// Android offers no API to re-enable battery optimization programmatically,
 /// so turning it back ON always goes through system settings.
+///
+/// iOS has no battery-optimization exemption to ask for (background
+/// execution is simply time-boxed by the system), so off Android this
+/// reports "unrestricted" and the settings calls are no-ops — the UI
+/// must not nag about a setting that does not exist there.
 class BatteryOptimization {
   static const MethodChannel _channel =
       MethodChannel('com.vloeibaarglas.gw2tp/battery');
 
+  static bool get _isAndroid => defaultTargetPlatform == TargetPlatform.android;
+
   static Future<bool> get isBatteryOptimizationDisabled async {
+    if (!_isAndroid) return true;
     final value = await _channel.invokeMethod<bool>(
       'isBatteryOptimizationDisabled',
     );
@@ -24,11 +33,13 @@ class BatteryOptimization {
   }
 
   static Future<bool> get isBackgroundRestricted async {
+    if (!_isAndroid) return false;
     final value = await _channel.invokeMethod<bool>('isBackgroundRestricted');
     return value ?? false;
   }
 
   static Future<bool> showDisableBatteryOptimizationSettings() async {
+    if (!_isAndroid) return false;
     final value = await _channel.invokeMethod<bool>(
       'showDisableBatteryOptimizationSettings',
     );
@@ -36,6 +47,7 @@ class BatteryOptimization {
   }
 
   static Future<bool> showAppBatterySettings() async {
+    if (!_isAndroid) return false;
     final value = await _channel.invokeMethod<bool>('showAppBatterySettings');
     return value ?? false;
   }

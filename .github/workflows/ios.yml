@@ -1,0 +1,105 @@
+# iOS CI — unsigned IPA build on every push to main.
+#
+# What it does: build the iOS app in release mode WITHOUT code signing
+# and package it as an .ipa workflow artifact (+ .sha256), hash-stamped
+# like the Android CI APKs. It never creates a tag or a GitHub Release.
+#
+# Why unsigned: there is no Apple Developer certificate/provisioning
+# profile in this repo's secrets, so CI cannot produce a signed build.
+# An unsigned IPA does NOT install directly on an iPhone — it needs a
+# sideloading tool (AltStore / SideStore) that re-signs it with your
+# own Apple ID, or an Apple Developer account for TestFlight/App Store
+# signing (add the cert + profile as secrets and switch the build step
+# to `flutter build ipa` with an export options plist).
+#
+# Triggers: push to main only, plus manual dispatch — same as the
+# Android CI. No pull_request.
+#
+# Versioning: versionName stays as pubspec.yaml has it (0.1.0); the
+# build number is the commit count (`git rev-list --count HEAD`), the
+# SAME scheme the Android workflows use, so build numbers only go up.
+#
+# Artifacts expire after 90 days.
+
+name: iOS CI
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ios-ci-main
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # Commit count (build number) needs full history, not a shallow clone.
+          fetch-depth: 0
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.4'
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Stamp version from commit count
+        run: |
+          python3 - <<'EOF'
+          import re, subprocess
+          count = subprocess.check_output(['git', 'rev-list', '--count', 'HEAD'], text=True).strip()
+          p = 'pubspec.yaml'
+          s = open(p).read()
+          s2 = re.sub(r'(?m)^version:\s*(\S+)\+(\d+)\s*$', r'version: \1+' + count, s)
+          assert s2 != s, 'version line not found in pubspec.yaml'
+          open(p, 'w').write(s2)
+          print('version now:', [l for l in s2.splitlines() if l.startswith('version:')][0])
+          EOF
+
+      - name: Build unsigned iOS app
+        run: flutter build ios --release --no-codesign --dart-define=BUILD_TAG=${GITHUB_SHA:0:7}
+
+      - name: Package unsigned IPA
+        run: |
+          rm -rf build/ios/ipa-staging
+          mkdir -p build/ios/ipa-staging/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ios/ipa-staging/Payload/
+          cd build/ios/ipa-staging
+          zip -qry gw2-ptp-ios-unsigned.ipa Payload
+          SHA=$(shasum -a 256 gw2-ptp-ios-unsigned.ipa | cut -d' ' -f1)
+          SHORT=${SHA:0:8}
+          NEW="gw2-ptp-ios-unsigned-${SHORT}.ipa"
+          mv gw2-ptp-ios-unsigned.ipa "$NEW"
+          echo "${SHA}  ${NEW}" > "${NEW}.sha256"
+          echo "Built $NEW ($(du -h "$NEW" | cut -f1), SHA-256 ${SHA})"
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: gw2-ptp-ipa
+          path: |
+            build/ios/ipa-staging/gw2-ptp-ios-unsigned-*.ipa
+            build/ios/ipa-staging/gw2-ptp-ios-unsigned-*.ipa.sha256
+          retention-days: 90
+
+      - name: Summary
+        run: |
+          {
+            echo "### Unsigned iOS IPA for ${GITHUB_SHA:0:7}"
+            echo ""
+            echo "Unsigned build: install via a sideloading tool (AltStore / SideStore) that re-signs it, or sign it with an Apple Developer account. It does not install directly."
+            echo ""
+            for f in build/ios/ipa-staging/gw2-ptp-ios-unsigned-*.ipa; do
+              echo "- \`$(basename "$f")\` ($(du -h "$f" | cut -f1))"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"

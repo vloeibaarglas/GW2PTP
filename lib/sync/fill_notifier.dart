@@ -38,7 +38,14 @@ class LocalFillNotifier implements FillNotifier {
   Future<void> init() async {
     if (_initialized) return;
     const android = AndroidInitializationSettings('@mipmap/ic_launcher');
-    const settings = InitializationSettings(android: android);
+    // iOS: do not request permission at init — requestPermission() asks
+    // explicitly, matching the Android 13+ flow.
+    const darwin = DarwinInitializationSettings(
+      requestAlertPermission: false,
+      requestBadgePermission: false,
+      requestSoundPermission: false,
+    );
+    const settings = InitializationSettings(android: android, iOS: darwin);
     await _plugin.initialize(settings);
     const channel = AndroidNotificationChannel(
       _channelId,
@@ -56,8 +63,20 @@ class LocalFillNotifier implements FillNotifier {
   Future<bool> requestPermission() async {
     final androidImpl = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
-    // Returns null on Android < 13 where no runtime permission exists.
-    return await androidImpl?.requestNotificationsPermission() ?? true;
+    if (androidImpl != null) {
+      // Returns null on Android < 13 where no runtime permission exists.
+      return await androidImpl.requestNotificationsPermission() ?? true;
+    }
+    final iosImpl = _plugin.resolvePlatformSpecificImplementation<
+        IOSFlutterLocalNotificationsPlugin>();
+    // iOS always requires explicit authorization; without it fill
+    // notifications silently never appear.
+    return await iosImpl?.requestPermissions(
+          alert: true,
+          badge: true,
+          sound: true,
+        ) ??
+        true;
   }
 
   @override
@@ -73,6 +92,7 @@ class LocalFillNotifier implements FillNotifier {
         importance: Importance.high,
         priority: Priority.high,
       ),
+      iOS: DarwinNotificationDetails(),
     );
     final shown = events.take(_maxIndividual).toList();
     for (var i = 0; i < shown.length; i++) {
