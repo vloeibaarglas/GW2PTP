@@ -6,6 +6,7 @@
 library;
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 
@@ -29,6 +30,27 @@ class ItemIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (url.isEmpty) return _FallbackIcon(size: size);
+    // On web, skip the cache-manager layer: its store has no real web
+    // backing and icons silently fell back to the placeholder on iOS
+    // Safari. The browser's own HTTP cache covers repeat loads, and
+    // render.guildwars2.com sends CORS headers, so a plain network
+    // image decodes fine.
+    if (kIsWeb) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(9),
+        child: Image.network(
+          url,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          cacheWidth: 96,
+          cacheHeight: 96,
+          errorBuilder: (_, __, ___) => _FallbackIcon(size: size),
+          loadingBuilder: (_, child, progress) =>
+              progress == null ? child : _IconPlaceholder(size: size),
+        ),
+      );
+    }
     return ClipRRect(
       borderRadius: BorderRadius.circular(9),
       child: CachedNetworkImage(

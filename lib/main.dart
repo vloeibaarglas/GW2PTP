@@ -21,6 +21,8 @@ import 'sync/background_sync.dart';
 import 'sync/fill_notifier.dart';
 import 'ui/screens/home_screen.dart';
 import 'ui/screens/settings_screen.dart';
+import 'web/theme_color.dart'
+    if (dart.library.js_interop) 'web/theme_color_web.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -173,6 +175,19 @@ class TpConsoleApp extends StatelessWidget {
             useMaterial3: true,
           ),
           themeMode: app.themeMode,
+          // Keep the browser chrome (iOS standalone status-bar area,
+          // Android toolbar) the same color as the app bar surface, so
+          // it reads as one continuous block in either theme. No-op
+          // off-web; runs again whenever the theme flips.
+          builder: (context, child) => Builder(
+            // Inner context: the builder's own context sits above
+            // MaterialApp's AnimatedTheme and would read the fallback
+            // theme instead of the app's.
+            builder: (inner) {
+              syncBrowserThemeColor(Theme.of(inner).colorScheme.surface);
+              return child!;
+            },
+          ),
           home: const BootGate(),
         ),
       ),

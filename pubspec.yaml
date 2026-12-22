@@ -36,6 +36,10 @@ dependencies:
   timezone: ^0.9.4
   package_info_plus: ^9.0.1
   crypto: ^3.0.8
+  # Browser chrome tinting on web (theme-color meta + body background
+  # follow the app theme). Already in the tree transitively; declared
+  # because lib/web/theme_color_web.dart imports it directly.
+  web: ^1.1.1
   # Battery-optimization exemption prompt for active sync mode.
   # Battery optimization exemption is implemented natively via MainActivity.kt
   # (the disable_battery_optimization plugin is unmaintained; its Android
