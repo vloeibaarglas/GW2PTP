@@ -9,11 +9,11 @@
 # re-sign expiry. Background sync and auto-update are stripped on web
 # (passive-only; the hosted build is always current).
 #
-# Hosting: E401, on a subdomain (Jerry's call which). Deploy is an
+# Hosting: E401, on a subdomain. Deploy is an
 # E401-side step: unzip the artifact into the vhost docroot. The app
 # holds no secrets — each visitor enters their own GW2 API key, stored
 # in their browser — so the docroot needs no special protection
-# beyond whatever Cloudflare Access policy Jerry wants on it.
+# and the hosted site is public (cached static binary only).
 #
 # Triggers: push to main only, plus manual dispatch — same as the
 # other CIs. No pull_request.
@@ -70,7 +70,7 @@ jobs:
           EOF
 
       - name: Build web app (Wasm)
-        run: flutter build web --wasm --release --dart-define=BUILD_TAG=${GITHUB_SHA:0:7}
+        run: flutter build web --wasm --release --no-web-resources-cdn --dart-define=BUILD_TAG=${GITHUB_SHA:0:7}
 
       - name: Package web build
         run: |

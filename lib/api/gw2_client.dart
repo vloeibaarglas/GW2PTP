@@ -7,6 +7,7 @@ library;
 
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 
 import 'models.dart';
@@ -115,15 +116,28 @@ class HttpGw2Api implements Gw2Api {
     Map<String, String>? query,
     String? apiKey,
   }) async {
-    final uri = Uri.https(_host, path, query);
+    // On web the key rides as ?access_token= instead of an Authorization
+    // header: the GW2 API answers CORS preflights with 404 and no CORS
+    // headers, so a browser blocks any request carrying Authorization
+    // before it is sent. A plain GET with the query parameter is a simple
+    // request and the response carries Access-Control-Allow-Origin: *.
+    final useQueryAuth = kIsWeb && apiKey != null;
+    final uri = Uri.https(_host, path, {
+      ...?query,
+      if (useQueryAuth) 'access_token': apiKey,
+    });
     late http.Response response;
     try {
       response = await _client.get(
         uri,
-        headers: apiKey == null ? null : _auth(apiKey),
+        headers: apiKey == null || useQueryAuth ? null : _auth(apiKey),
       );
     } catch (e) {
-      throw Gw2ApiException('Network error reaching $path: $e');
+      // The underlying exception can embed the request URI; on web that
+      // URI carries the key, so scrub it before the text reaches the UI.
+      var detail = '$e';
+      if (apiKey != null) detail = detail.replaceAll(apiKey, '<key>');
+      throw Gw2ApiException('Network error reaching $path: $detail');
     }
     if (response.statusCode == 401) {
       throw const InvalidApiKeyException();
