@@ -19,10 +19,16 @@
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="Personal Guild Wars 2 Trading Post companion: inventory search, held items, and open orders.">
+  <!-- viewport-fit=cover lets the app draw into the iOS status-bar /
+       notch area in standalone mode instead of letterboxing it white. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#FDF8EC">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <!-- black-translucent: status bar overlays the app background instead
+       of reserving a solid bar above it. -->
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="GW2 PTP">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
@@ -32,7 +38,7 @@
   <title>GW2 PTP</title>
   <link rel="manifest" href="manifest.json">
 </head>
-<body>
+<body style="background-color: #FDF8EC">
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader
