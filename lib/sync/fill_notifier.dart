@@ -2,8 +2,13 @@
 ///
 /// One notification per fill ("Bought 250× Mithril Ore @ 12c"), with a
 /// summary fallback when many fills land in one tick.
+///
+/// Stripped on web along with background sync: the plugin has no web
+/// implementation and nothing runs once the tab closes, so every call
+/// is a no-op there.
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../api/models.dart';
@@ -36,6 +41,7 @@ class LocalFillNotifier implements FillNotifier {
 
   @override
   Future<void> init() async {
+    if (kIsWeb) return;
     if (_initialized) return;
     const android = AndroidInitializationSettings('@mipmap/ic_launcher');
     // iOS: do not request permission at init — requestPermission() asks
@@ -61,6 +67,7 @@ class LocalFillNotifier implements FillNotifier {
 
   @override
   Future<bool> requestPermission() async {
+    if (kIsWeb) return false;
     final androidImpl = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
     if (androidImpl != null) {
@@ -84,6 +91,7 @@ class LocalFillNotifier implements FillNotifier {
     List<FillEvent> events,
     ItemMeta Function(int) meta,
   ) async {
+    if (kIsWeb) return;
     if (events.isEmpty) return;
     const details = NotificationDetails(
       android: AndroidNotificationDetails(

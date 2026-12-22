@@ -31,7 +31,10 @@ class AppInstall {
   static const MethodChannel _channel =
       MethodChannel('com.vloeibaarglas.gw2tp/install');
 
-  static bool get _isAndroid => defaultTargetPlatform == TargetPlatform.android;
+  // !kIsWeb: Chrome on Android reports TargetPlatform.android, but the
+  // channel does not exist in a browser.
+  static bool get _isAndroid =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   /// The platform cache dir, or null when the channel has no answer
   /// (tests without the mock, old builds). Callers fall back to

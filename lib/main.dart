@@ -8,6 +8,7 @@
 /// * no background work starts unless the user enables Active sync mode.
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -38,7 +39,9 @@ Future<void> main() async {
       api: HttpGw2Api(),
       keys: SecureKeyStore(),
       notifier: notifier,
-      syncService: ForegroundSyncService(),
+      // Web: background sync is stripped (no foreground service in a
+      // browser); the app is passive-only there.
+      syncService: kIsWeb ? NoopSyncService() : ForegroundSyncService(),
     ),
   );
 }

@@ -1,0 +1,106 @@
+# Web CI — Wasm build on every push to main.
+#
+# What it does: build the web app (Wasm/skwasm renderer, release) and
+# upload it as a zipped, hash-stamped workflow artifact, like the
+# Android and iOS CIs. It never creates a tag or a GitHub Release.
+#
+# Why Wasm: the hosted build is the easy iOS route — Safari runs it,
+# Add to Home Screen makes it an app, no signing and no sideload
+# re-sign expiry. Background sync and auto-update are stripped on web
+# (passive-only; the hosted build is always current).
+#
+# Hosting: E401, on a subdomain (Jerry's call which). Deploy is an
+# E401-side step: unzip the artifact into the vhost docroot. The app
+# holds no secrets — each visitor enters their own GW2 API key, stored
+# in their browser — so the docroot needs no special protection
+# beyond whatever Cloudflare Access policy Jerry wants on it.
+#
+# Triggers: push to main only, plus manual dispatch — same as the
+# other CIs. No pull_request.
+#
+# Versioning: versionName stays as pubspec.yaml has it (0.1.0); the
+# build number is the commit count (`git rev-list --count HEAD`), the
+# SAME scheme the other workflows use.
+#
+# Artifacts expire after 90 days.
+
+name: Web CI
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: web-ci-main
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # Commit count (build number) needs full history, not a shallow clone.
+          fetch-depth: 0
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.4'
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Stamp version from commit count
+        run: |
+          python3 - <<'EOF'
+          import re, subprocess
+          count = subprocess.check_output(['git', 'rev-list', '--count', 'HEAD'], text=True).strip()
+          p = 'pubspec.yaml'
+          s = open(p).read()
+          s2 = re.sub(r'(?m)^version:\s*(\S+)\+(\d+)\s*$', r'version: \1+' + count, s)
+          assert s2 != s, 'version line not found in pubspec.yaml'
+          open(p, 'w').write(s2)
+          print('version now:', [l for l in s2.splitlines() if l.startswith('version:')][0])
+          EOF
+
+      - name: Build web app (Wasm)
+        run: flutter build web --wasm --release --dart-define=BUILD_TAG=${GITHUB_SHA:0:7}
+
+      - name: Package web build
+        run: |
+          cd build/web
+          zip -qry ../gw2-ptp-web.zip .
+          cd ..
+          SHA=$(sha256sum gw2-ptp-web.zip | cut -d' ' -f1)
+          SHORT=${SHA:0:8}
+          NEW="gw2-ptp-web-${SHORT}.zip"
+          mv gw2-ptp-web.zip "$NEW"
+          echo "${SHA}  ${NEW}" > "${NEW}.sha256"
+          echo "Built $NEW ($(du -h "$NEW" | cut -f1), SHA-256 ${SHA})"
+
+      - name: Upload web build
+        uses: actions/upload-artifact@v4
+        with:
+          name: gw2-ptp-web
+          path: |
+            build/gw2-ptp-web-*.zip
+            build/gw2-ptp-web-*.zip.sha256
+          retention-days: 90
+
+      - name: Summary
+        run: |
+          {
+            echo "### Web (Wasm) build for ${GITHUB_SHA:0:7}"
+            echo ""
+            echo "Unzip into the E401 vhost docroot to deploy. On iPhone: open in Safari, Share, Add to Home Screen."
+            echo ""
+            for f in build/gw2-ptp-web-*.zip; do
+              echo "- \`$(basename "$f")\` ($(du -h "$f" | cut -f1))"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"

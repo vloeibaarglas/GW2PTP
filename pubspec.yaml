@@ -15,7 +15,11 @@ dependencies:
   # App state (ChangeNotifier).
   provider: ^6.1.5
   # API key lives in the Android Keystore, never in plain prefs or logs.
-  flutter_secure_storage: ^9.2.4
+  # Pinned to the 10.x line on purpose: v10 migrates data written by
+  # 9.x (and its web package is Wasm-ready, which 9.x's was not); v11
+  # removes the old algorithms, so jumping 9 -> 11 would orphan the
+  # stored key. Bump to 11 only after a 10.x build has run on device.
+  flutter_secure_storage: ^10.3.4
   # Permanent on-disk cache of item names/icons (item metadata is static).
   shared_preferences: ^2.5.4
   # Item icons from render.guildwars2.com, cached on disk forever

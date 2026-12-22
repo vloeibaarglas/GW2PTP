@@ -4,11 +4,13 @@
 /// release (every 3 days, on open, and only when the toggle is on); the
 /// APK downloads only after the user taps Install; Android asks them to
 /// confirm the install itself.
+///
+/// Stripped on web: the hosted build is always current, so checks,
+/// auto-check, and install are all no-ops there and the Settings
+/// section is hidden. The APK file work lives behind a conditional
+/// import so dart:io never reaches the web compiler.
 library;
 
-import 'dart:io';
-
-import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -16,6 +18,8 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/update_check.dart';
+import '../native/apk_download.dart'
+    if (dart.library.io) '../native/apk_download_io.dart';
 import '../native/app_install.dart';
 import '../store/update_settings.dart';
 
@@ -94,6 +98,7 @@ class AppUpdateState extends ChangeNotifier {
   /// older than [autoCheckInterval]. No-op otherwise — opening the app
   /// never phones home unless the user opted in and a check is due.
   Future<void> maybeAutoCheck() async {
+    if (kIsWeb) return;
     if (!settings.autoCheck) return;
     final last = settings.lastCheckAtMs;
     if (last > 0 &&
@@ -107,8 +112,8 @@ class AppUpdateState extends ChangeNotifier {
   /// Checks GitHub for the latest release. A successful check moves the
   /// 3-day clock; a failed one does not, so it retries on the next open.
   Future<void> check() async {
-    if (status == UpdateStatus.checking ||
-        status == UpdateStatus.downloading) {
+    if (kIsWeb) return;
+    if (status == UpdateStatus.checking || status == UpdateStatus.downloading) {
       return;
     }
     status = UpdateStatus.checking;
@@ -129,9 +134,8 @@ class AppUpdateState extends ChangeNotifier {
         await settings.setLastCheckAtMs(
           DateTime.now().millisecondsSinceEpoch,
         );
-        status = result.isAvailable
-            ? UpdateStatus.available
-            : UpdateStatus.upToDate;
+        status =
+            result.isAvailable ? UpdateStatus.available : UpdateStatus.upToDate;
       }
     } catch (e) {
       status = UpdateStatus.failed;
@@ -152,6 +156,7 @@ class AppUpdateState extends ChangeNotifier {
   /// APK to nowhere, the system settings page opens and the user is told
   /// to allow it and tap Install again.
   Future<bool> install() async {
+    if (kIsWeb) return false;
     final release = latest;
     if (release == null || status == UpdateStatus.downloading) {
       return false;
@@ -181,18 +186,6 @@ class AppUpdateState extends ChangeNotifier {
     downloadProgress = 0;
     error = null;
     notifyListeners();
-    // The APK must land in the platform cache dir: the FileProvider
-    // serves exactly that dir, and a path outside its root makes the
-    // install handoff fail (seen on device as "Could not open the
-    // Android installer"). Directory.systemTemp is only the fallback —
-    // it is not guaranteed to be under the provider's root.
-    var downloadDir = Directory.systemTemp.path;
-    try {
-      downloadDir = await AppInstall.cacheDir ?? downloadDir;
-    } catch (_) {
-      // Channel unavailable (tests without the mock, old builds):
-      // keep the fallback and let the handoff report the real result.
-    }
     try {
       final expectedSha = release.sha256Url != null
           ? await UpdateChecker.fetchExpectedSha256(
@@ -200,32 +193,16 @@ class AppUpdateState extends ChangeNotifier {
               release.sha256Url!,
             )
           : null;
-      final request = http.Request('GET', Uri.parse(release.apkUrl));
-      final response = await _client.send(request);
-      if (response.statusCode != 200) {
-        throw 'Download failed (HTTP ${response.statusCode}).';
-      }
-      final total = response.contentLength ?? -1;
-      final file = File('$downloadDir/gw2-ptp-update.apk');
-      final sink = file.openWrite();
-      var received = 0;
-      await for (final chunk in response.stream) {
-        sink.add(chunk);
-        received += chunk.length;
-        if (total > 0) {
-          downloadProgress = received / total;
+      final apkPath = await downloadApkToFile(
+        client: _client,
+        url: release.apkUrl,
+        expectedSha: expectedSha,
+        onProgress: (progress) {
+          downloadProgress = progress;
           notifyListeners();
-        }
-      }
-      await sink.close();
-      if (expectedSha != null) {
-        final actual = sha256.convert(await file.readAsBytes()).toString();
-        if (actual != expectedSha) {
-          await file.delete();
-          throw 'Download failed the SHA-256 check — deleted, not installed.';
-        }
-      }
-      final started = await AppInstall.installApk(file.path);
+        },
+      );
+      final started = await AppInstall.installApk(apkPath);
       downloadProgress = null;
       if (!started) {
         // Previously this still reported handedToInstaller, and the UI
@@ -245,7 +222,8 @@ class AppUpdateState extends ChangeNotifier {
       // real reason (e.g. the APK path is outside the FileProvider
       // root); show that message, not the "PlatformException(...)"
       // wrapper.
-      error = e is PlatformException ? (e.message ?? e.toString()) : e.toString();
+      error =
+          e is PlatformException ? (e.message ?? e.toString()) : e.toString();
       downloadProgress = null;
       notifyListeners();
       return false;

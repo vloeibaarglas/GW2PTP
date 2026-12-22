@@ -209,3 +209,18 @@ class FakeSyncService implements SyncService {
     running = false;
   }
 }
+
+/// Web build: background sync is stripped. A browser tab has no
+/// foreground service and nothing runs once it closes, so the web app
+/// is passive-only — syncs when opened or pulled. The Sync settings
+/// section is hidden there too.
+class NoopSyncService implements SyncService {
+  @override
+  Future<bool> get isRunning async => false;
+
+  @override
+  Future<void> start({required int intervalMinutes}) async {}
+
+  @override
+  Future<void> stop() async {}
+}

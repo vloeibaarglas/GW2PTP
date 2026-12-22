@@ -4,6 +4,7 @@
 library;
 
 import '../../native/battery_optimization.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -121,9 +122,8 @@ class _SettingsScreenState extends State<SettingsScreen>
     final state = context.watch<AppState>();
     final updates = context.watch<AppUpdateState>();
     final permissionTotal = requiredApiPermissions.length;
-    final permissionGranted = state.hasKey
-        ? permissionTotal - state.missingPermissions.length
-        : 0;
+    final permissionGranted =
+        state.hasKey ? permissionTotal - state.missingPermissions.length : 0;
     final accountSubtitle = state.hasKey
         ? 'Key set · $permissionGranted of $permissionTotal permissions'
         : 'Key not set';
@@ -158,135 +158,217 @@ class _SettingsScreenState extends State<SettingsScreen>
             ),
           ),
           child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            if (widget.firstRun)
-              const Card(
+            padding: const EdgeInsets.all(16),
+            children: [
+              if (widget.firstRun)
+                const Card(
+                  child: Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Text(
+                      'Add your Guild Wars 2 API key to get started. '
+                      'It is stored only in this device\u2019s secure storage and '
+                      'never leaves the phone except in API calls to '
+                      'api.guildwars2.com.',
+                    ),
+                  ),
+                ),
+              _sectionTitle(context, 'Account', accountSubtitle),
+              Card(
                 child: Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text(
-                    'Add your Guild Wars 2 API key to get started. '
-                    'It is stored only in this device\u2019s secure storage and '
-                    'never leaves the phone except in API calls to '
-                    'api.guildwars2.com.',
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text.rich(
+                        TextSpan(
+                          children: [
+                            const TextSpan(text: 'Status: '),
+                            if (state.hasKey)
+                              TextSpan(
+                                text: '${state.maskedKey} (Set)',
+                                style: const TextStyle(fontFamily: 'monospace'),
+                              )
+                            else
+                              // Plain text, not monospace: the wide monospace
+                              // space made "Not Set" read as "Not  Set".
+                              const TextSpan(text: 'Not Set'),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _keyController,
+                        obscureText: true,
+                        enableSuggestions: false,
+                        autocorrect: false,
+                        decoration: InputDecoration(
+                          labelText:
+                              state.hasKey ? 'Replace API Key' : 'API Key',
+                          border: const OutlineInputBorder(),
+                          errorText: _keyError,
+                          isDense: true,
+                        ),
+                        onSubmitted: (_) => _saveKey(),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          ElevatedButton(
+                            onPressed: _savingKey ? null : _saveKey,
+                            child: _savingKey
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2),
+                                  )
+                                : Text(state.hasKey ? 'Replace' : 'Save'),
+                          ),
+                          const SizedBox(width: 12),
+                          if (state.hasKey)
+                            TextButton(
+                              onPressed: () => _confirmClear(context),
+                              child: const Text('Remove'),
+                            ),
+                        ],
+                      ),
+                      const Divider(height: 24),
+                      const Text(
+                        'These permissions are needed for full data.',
+                      ),
+                      const SizedBox(height: 8),
+                      for (final entry in requiredApiPermissions.entries)
+                        _PermissionRow(
+                          permission: entry.key,
+                          description: entry.value,
+                          missing: !state.hasKey ||
+                              state.missingPermissions.contains(entry.key),
+                        ),
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton.icon(
+                          onPressed: state.hasKey
+                              ? () => state.recheckPermissions()
+                              : null,
+                          icon: const Icon(Icons.fact_check_outlined, size: 18),
+                          label: const Text('Re-Check Permissions'),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-            _sectionTitle(context, 'Account', accountSubtitle),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text.rich(
-                      TextSpan(
+              // Web: background sync is stripped, passive is the only mode,
+              // so the whole Sync section goes. The refresh-cooldown card
+              // below stays — manual refresh still applies.
+              if (!kIsWeb) ...[
+                _sectionTitle(context, 'Sync', syncSubtitle),
+                Card(
+                  child: RadioGroup<SyncMode>(
+                    groupValue: state.settings.mode,
+                    onChanged: (m) => m == null ? null : state.setSyncMode(m),
+                    child: Column(
+                      children: [
+                        RadioListTile<SyncMode>(
+                          title: const Text('Passive'),
+                          subtitle: const Text(
+                            'Syncs when the app opens. Shows data age and a stale '
+                            'warning. Minimal battery use.',
+                          ),
+                          value: SyncMode.passive,
+                        ),
+                        RadioListTile<SyncMode>(
+                          title: const Text('Active'),
+                          subtitle: const Text(
+                            'A foreground service pings the API on a schedule and '
+                            'notifies you when buy/sell orders fill. Uses more battery.',
+                          ),
+                          value: SyncMode.active,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (state.settings.mode == SyncMode.active) ...[
+                  const SizedBox(height: 8),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const TextSpan(text: 'Status: '),
-                          if (state.hasKey)
-                            TextSpan(
-                              text: '${state.maskedKey} (Set)',
-                              style:
-                                  const TextStyle(fontFamily: 'monospace'),
-                            )
-                          else
-                            // Plain text, not monospace: the wide monospace
-                            // space made "Not Set" read as "Not  Set".
-                            const TextSpan(text: 'Not Set'),
+                          _IntervalSlider(
+                            // Re-seed if the stored value ever changes underneath.
+                            key: ValueKey(state.settings.intervalMinutes),
+                            initialMinutes: state.settings.intervalMinutes,
+                            onCommit: state.setIntervalMinutes,
+                          ),
+                          SwitchListTile(
+                            title: const Text('Fill Notifications'),
+                            subtitle: const Text(
+                              'Notify when a buy or sell order fills.',
+                            ),
+                            value: state.settings.notificationsEnabled,
+                            onChanged: state.setNotificationsEnabled,
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text('Battery Optimization'),
+                            subtitle: Text(_batterySubtitle),
+                            // The switch mirrors the real three-state system value:
+                            // on = optimization applied (Optimized or Restricted),
+                            // off = the app is unrestricted. Tapping flips through
+                            // the system UI; the value refreshes when they return.
+                            value: _batteryMode == BatteryMode.optimized ||
+                                _batteryMode == BatteryMode.restricted,
+                            onChanged: _batteryMode == BatteryMode.unknown
+                                ? null
+                                : (on) => _onBatteryToggle(on),
+                          ),
+                          const Divider(height: 24),
+                          const Text(
+                            'Status',
+                            style: TextStyle(
+                                fontWeight: FontWeight.w600, fontSize: 12),
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Icon(
+                                state.serviceRunning
+                                    ? Icons.check_circle_outline
+                                    : Icons.pause_circle_outline,
+                                size: 16,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                state.serviceRunning
+                                    ? 'Background sync is running.'
+                                    : 'Background sync is not running.',
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            state.lastTickLabel,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Note: on Android 15+, the system limits background '
+                            'data sync to 6 hours per day; opening the app resets '
+                            'the timer.',
+                            style: TextStyle(fontSize: 11, color: Colors.grey),
+                          ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _keyController,
-                      obscureText: true,
-                      enableSuggestions: false,
-                      autocorrect: false,
-                      decoration: InputDecoration(
-                        labelText: state.hasKey ? 'Replace API Key' : 'API Key',
-                        border: const OutlineInputBorder(),
-                        errorText: _keyError,
-                        isDense: true,
-                      ),
-                      onSubmitted: (_) => _saveKey(),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        ElevatedButton(
-                          onPressed: _savingKey ? null : _saveKey,
-                          child: _savingKey
-                              ? const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child:
-                                      CircularProgressIndicator(strokeWidth: 2),
-                                )
-                              : Text(state.hasKey ? 'Replace' : 'Save'),
-                        ),
-                        const SizedBox(width: 12),
-                        if (state.hasKey)
-                          TextButton(
-                            onPressed: () => _confirmClear(context),
-                            child: const Text('Remove'),
-                          ),
-                      ],
-                    ),
-                    const Divider(height: 24),
-                    const Text(
-                      'These permissions are needed for full data.',
-                    ),
-                    const SizedBox(height: 8),
-                    for (final entry in requiredApiPermissions.entries)
-                      _PermissionRow(
-                        permission: entry.key,
-                        description: entry.value,
-                        missing: !state.hasKey ||
-                            state.missingPermissions.contains(entry.key),
-                      ),
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton.icon(
-                        onPressed: state.hasKey
-                            ? () => state.recheckPermissions()
-                            : null,
-                        icon: const Icon(Icons.fact_check_outlined, size: 18),
-                        label: const Text('Re-Check Permissions'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            _sectionTitle(context, 'Sync', syncSubtitle),
-            Card(
-              child: RadioGroup<SyncMode>(
-                groupValue: state.settings.mode,
-                onChanged: (m) => m == null ? null : state.setSyncMode(m),
-                child: Column(
-                  children: [
-                    RadioListTile<SyncMode>(
-                      title: const Text('Passive'),
-                      subtitle: const Text(
-                        'Syncs when the app opens. Shows data age and a stale '
-                        'warning. Minimal battery use.',
-                      ),
-                      value: SyncMode.passive,
-                    ),
-                    RadioListTile<SyncMode>(
-                      title: const Text('Active'),
-                      subtitle: const Text(
-                        'A foreground service pings the API on a schedule and '
-                        'notifies you when buy/sell orders fill. Uses more battery.',
-                      ),
-                      value: SyncMode.active,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            if (state.settings.mode == SyncMode.active) ...[
+                  ),
+                ],
+              ],
               const SizedBox(height: 8),
               Card(
                 child: Padding(
@@ -296,216 +378,143 @@ class _SettingsScreenState extends State<SettingsScreen>
                     children: [
                       _IntervalSlider(
                         // Re-seed if the stored value ever changes underneath.
-                        key: ValueKey(state.settings.intervalMinutes),
-                        initialMinutes: state.settings.intervalMinutes,
-                        onCommit: state.setIntervalMinutes,
-                      ),
-                      SwitchListTile(
-                        title: const Text('Fill Notifications'),
-                        subtitle: const Text(
-                          'Notify when a buy or sell order fills.',
-                        ),
-                        value: state.settings.notificationsEnabled,
-                        onChanged: state.setNotificationsEnabled,
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('Battery Optimization'),
-                        subtitle: Text(_batterySubtitle),
-                        // The switch mirrors the real three-state system value:
-                        // on = optimization applied (Optimized or Restricted),
-                        // off = the app is unrestricted. Tapping flips through
-                        // the system UI; the value refreshes when they return.
-                        value: _batteryMode == BatteryMode.optimized ||
-                            _batteryMode == BatteryMode.restricted,
-                        onChanged: _batteryMode == BatteryMode.unknown
-                            ? null
-                            : (on) => _onBatteryToggle(on),
-                      ),
-                      const Divider(height: 24),
-                      const Text(
-                        'Status',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w600, fontSize: 12),
+                        key: ValueKey(state.settings.refreshCooldownMinutes),
+                        initialMinutes: state.settings.refreshCooldownMinutes,
+                        onCommit: state.setRefreshCooldownMinutes,
+                        title: 'Refresh Cooldown',
+                        min: 0,
+                        zeroLabel: 'Off',
+                        showBatteryWarning: false,
                       ),
                       const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Icon(
-                            state.serviceRunning
-                                ? Icons.check_circle_outline
-                                : Icons.pause_circle_outline,
-                            size: 16,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            state.serviceRunning
-                                ? 'Background sync is running.'
-                                : 'Background sync is not running.',
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        state.lastTickLabel,
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                      const SizedBox(height: 8),
                       const Text(
-                        'Note: on Android 15+, the system limits background '
-                        'data sync to 6 hours per day; opening the app resets '
-                        'the timer.',
-                        style: TextStyle(fontSize: 11, color: Colors.grey),
+                        'Minimum gap between manual refreshes. Pulls inside '
+                        'it show "Already up to date" instead of hitting the '
+                        'API. Off means every pull refreshes.',
+                        style: TextStyle(fontSize: 12),
                       ),
                     ],
                   ),
                 ),
               ),
-            ],
-            const SizedBox(height: 8),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _IntervalSlider(
-                      // Re-seed if the stored value ever changes underneath.
-                      key: ValueKey(state.settings.refreshCooldownMinutes),
-                      initialMinutes: state.settings.refreshCooldownMinutes,
-                      onCommit: state.setRefreshCooldownMinutes,
-                      title: 'Refresh Cooldown',
-                      min: 0,
-                      zeroLabel: 'Off',
-                      showBatteryWarning: false,
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Minimum gap between manual refreshes. Pulls inside '
-                      'it show "Already up to date" instead of hitting the '
-                      'API. Off means every pull refreshes.',
-                      style: TextStyle(fontSize: 12),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            _sectionTitle(context, 'Appearance', themeSubtitle),
-            Card(
-              child: RadioGroup<ThemeMode>(
-                groupValue: state.themeMode,
-                onChanged: (m) => m == null ? null : state.setThemeMode(m),
-                child: const Column(
-                  children: [
-                    RadioListTile<ThemeMode>(
-                      title: Text('Light'),
-                      value: ThemeMode.light,
-                    ),
-                    RadioListTile<ThemeMode>(
-                      title: Text('Dark'),
-                      value: ThemeMode.dark,
-                    ),
-                    RadioListTile<ThemeMode>(
-                      title: Text('System'),
-                      subtitle: Text('Follow the device setting.'),
-                      value: ThemeMode.system,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            _sectionTitle(context, 'Cached Data'),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _HistoryCacheStat(
-                      title: 'Sold History',
-                      count: state.soldHistoryCachedCount,
-                      items: state.soldHistoryCachedItems,
-                      oldest: state.soldHistoryCachedOldest,
-                      newest: state.soldHistoryCachedNewest,
-                      synced: state.soldHistoryFetchedAt,
-                      capped: state.soldHistoryCapped,
-                    ),
-                    const SizedBox(height: 12),
-                    _HistoryCacheStat(
-                      title: 'Bought History',
-                      count: state.boughtHistoryCachedCount,
-                      items: state.boughtHistoryCachedItems,
-                      oldest: state.boughtHistoryCachedOldest,
-                      newest: state.boughtHistoryCachedNewest,
-                      synced: state.boughtHistoryFetchedAt,
-                      capped: state.boughtHistoryCapped,
-                    ),
-                    const Divider(height: 24),
-                    _simpleCacheStat('Listings',
-                        '${state.sells.length} sells · ${state.buys.length} buys'),
-                    const SizedBox(height: 8),
-                    _simpleCacheStat(
-                        'Inventory', '${state.inventory.length} stacks'),
-                    const SizedBox(height: 8),
-                    _simpleCacheStat('Delivery',
-                        '${state.delivery.items.length} items waiting'),
-                  ],
-                ),
-              ),
-            ),
-            _sectionTitle(
-              context,
-              'App Updates',
-              updates.currentVersion != null
-                  ? 'Version ${updates.currentVersion}'
-                  : null,
-            ),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _updateStatusBody(updates),
-                    const Divider(height: 24),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Auto-check for updates'),
-                      subtitle: Text(
-                        updates.autoCheck
-                            ? 'Checks every 3 days when you open the app.'
-                            : 'Only checks when you tap Check for updates.',
+              _sectionTitle(context, 'Appearance', themeSubtitle),
+              Card(
+                child: RadioGroup<ThemeMode>(
+                  groupValue: state.themeMode,
+                  onChanged: (m) => m == null ? null : state.setThemeMode(m),
+                  child: const Column(
+                    children: [
+                      RadioListTile<ThemeMode>(
+                        title: Text('Light'),
+                        value: ThemeMode.light,
                       ),
-                      value: updates.autoCheck,
-                      onChanged: (on) => updates.setAutoCheck(on),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      _lastCheckedLabel(updates),
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Updates never install on their own — installing starts '
-                      'from your tap, and Android asks you to confirm.',
-                      style: TextStyle(fontSize: 11, color: Colors.grey),
-                    ),
-                  ],
+                      RadioListTile<ThemeMode>(
+                        title: Text('Dark'),
+                        value: ThemeMode.dark,
+                      ),
+                      RadioListTile<ThemeMode>(
+                        title: Text('System'),
+                        subtitle: Text('Follow the device setting.'),
+                        value: ThemeMode.system,
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 24),
-            const Center(
-              child: Text(
-                'Build $buildTag',
-                style: TextStyle(fontSize: 11, color: Colors.grey),
+              _sectionTitle(context, 'Cached Data'),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _HistoryCacheStat(
+                        title: 'Sold History',
+                        count: state.soldHistoryCachedCount,
+                        items: state.soldHistoryCachedItems,
+                        oldest: state.soldHistoryCachedOldest,
+                        newest: state.soldHistoryCachedNewest,
+                        synced: state.soldHistoryFetchedAt,
+                        capped: state.soldHistoryCapped,
+                      ),
+                      const SizedBox(height: 12),
+                      _HistoryCacheStat(
+                        title: 'Bought History',
+                        count: state.boughtHistoryCachedCount,
+                        items: state.boughtHistoryCachedItems,
+                        oldest: state.boughtHistoryCachedOldest,
+                        newest: state.boughtHistoryCachedNewest,
+                        synced: state.boughtHistoryFetchedAt,
+                        capped: state.boughtHistoryCapped,
+                      ),
+                      const Divider(height: 24),
+                      _simpleCacheStat('Listings',
+                          '${state.sells.length} sells · ${state.buys.length} buys'),
+                      const SizedBox(height: 8),
+                      _simpleCacheStat(
+                          'Inventory', '${state.inventory.length} stacks'),
+                      const SizedBox(height: 8),
+                      _simpleCacheStat('Delivery',
+                          '${state.delivery.items.length} items waiting'),
+                    ],
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
+              // Web: auto-update is stripped, the hosted build is always
+              // current, so no App Updates section there.
+              if (!kIsWeb) ...[
+                _sectionTitle(
+                  context,
+                  'App Updates',
+                  updates.currentVersion != null
+                      ? 'Version ${updates.currentVersion}'
+                      : null,
+                ),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _updateStatusBody(updates),
+                        const Divider(height: 24),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Auto-check for updates'),
+                          subtitle: Text(
+                            updates.autoCheck
+                                ? 'Checks every 3 days when you open the app.'
+                                : 'Only checks when you tap Check for updates.',
+                          ),
+                          value: updates.autoCheck,
+                          onChanged: (on) => updates.setAutoCheck(on),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          _lastCheckedLabel(updates),
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Updates never install on their own — installing starts '
+                          'from your tap, and Android asks you to confirm.',
+                          style: TextStyle(fontSize: 11, color: Colors.grey),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 24),
+              const Center(
+                child: Text(
+                  'Build $buildTag',
+                  style: TextStyle(fontSize: 11, color: Colors.grey),
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
         ),
       ),
     );
@@ -705,8 +714,7 @@ class _SettingsScreenState extends State<SettingsScreen>
     }
   }
 
-  Widget _sectionTitle(BuildContext context, String title,
-      [String? subtitle]) {
+  Widget _sectionTitle(BuildContext context, String title, [String? subtitle]) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 16, 4, 7),
       child: Column(
@@ -977,6 +985,7 @@ Widget _simpleCacheStat(String title, String value) {
     ],
   );
 }
+
 /// "18 days" between two timestamps.
 String _daySpan(DateTime oldest, DateTime newest) {
   final days = newest.difference(oldest).inDays;
