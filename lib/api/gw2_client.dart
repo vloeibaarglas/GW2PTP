@@ -539,11 +539,19 @@ class HttpGw2Api implements Gw2Api {
     return null;
   }
 
+  /// Where price history is fetched from. Native calls gw2bltc directly.
+  /// On web that host sends no CORS header, so the browser blocks the
+  /// response; the web build instead calls the same-origin /bltc/chart/
+  /// path, which the hosting nginx proxies to gw2bltc. Without that
+  /// proxy the request 404s and history degrades to empty, same as a
+  /// direct call would.
+  static Uri priceHistoryUri(int id, {bool web = kIsWeb, Uri? base}) => web
+      ? (base ?? Uri.base).resolve('/bltc/chart/$id')
+      : Uri.https(_bltcHost, '/api/tp/chart/$id');
+
   @override
   Future<List<PricePoint>> fetchPriceHistory(int id) async {
-    final data = await _getJsonUri(
-      Uri.https(_bltcHost, '/api/tp/chart/$id'),
-    );
+    final data = await _getJsonUri(priceHistoryUri(id));
     if (data is! List) return const [];
     final points = <PricePoint>[];
     for (final row in data) {
