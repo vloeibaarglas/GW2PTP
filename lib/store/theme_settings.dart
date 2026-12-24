@@ -2,7 +2,7 @@
 /// SharedPreferences. Defaults to system so the app follows the device.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ThemeSettings {

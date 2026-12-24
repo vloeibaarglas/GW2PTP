@@ -40,6 +40,9 @@ dependencies:
   # follow the app theme). Already in the tree transitively; declared
   # because lib/web/theme_color_web.dart imports it directly.
   web: ^1.1.1
+  # Material widgets split out of the framework in Flutter 3.50;
+  # package:flutter/material.dart is deprecated there.
+  material_ui: ^1.14.0
   # Battery-optimization exemption prompt for active sync mode.
   # Battery optimization exemption is implemented natively via MainActivity.kt
   # (the disable_battery_optimization plugin is unmaintained; its Android

@@ -2,7 +2,7 @@
 /// stale-data bookkeeping for passive mode.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/gw2_client.dart';

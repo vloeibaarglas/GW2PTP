@@ -4,7 +4,7 @@
 /// bottom sheet with the options and a one-line explanation each.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../state/app_state.dart';
 import 'filter_dropdown_chip.dart';

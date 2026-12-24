@@ -4,7 +4,7 @@
 /// compilers.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Tints the browser chrome (iOS standalone status-bar area, Android
 /// Chrome toolbar) to [color] so it reads as a continuous block with the

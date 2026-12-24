@@ -3,7 +3,7 @@
 /// padding, dense — one consistent filter style everywhere.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'range_selector.dart' show compactSegmentedStyle;
 

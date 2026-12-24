@@ -3,7 +3,7 @@
 /// history cap warning tile — one row pattern, two container styles.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const kNoticeAmberBg = Color(0xFFFFF3CD);
 const kNoticeAmberFg = Color(0xFF664D03);

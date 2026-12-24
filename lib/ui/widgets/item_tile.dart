@@ -6,7 +6,7 @@
 /// layout.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../api/models.dart';
 import '../screens/item_detail_screen.dart';

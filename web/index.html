@@ -19,11 +19,13 @@
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="Personal Guild Wars 2 Trading Post companion: inventory search, held items, and open orders.">
-  <!-- No viewport-fit=cover: with it, iOS standalone offsets every tap
-       by the safe-area inset (bottom-nav taps miss entirely). The
-       status-bar area stays a solid block, tinted to the app theme by
-       the theme-color sync in lib/web/. -->
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <!-- viewport-fit=cover: edge-to-edge behind notch/home indicator.
+       Requires Flutter 3.50+, which preserves the descriptor and
+       reports env(safe-area-inset-*) as viewPadding for SafeArea.
+       Status bar style stays default: black-translucent shifts the
+       document and offsets every tap on iOS standalone (WebKit
+       313800). The bar is tinted to the app theme by lib/web/. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#FDF8EC">
 
   <!-- iOS meta tags & icons -->

@@ -2,7 +2,7 @@
 /// Unifies the Sold/Bought value tiles and the Listings order-value tile.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'coins_text.dart';
 

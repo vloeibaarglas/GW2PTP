@@ -5,7 +5,7 @@
 /// valuation — no market ping needed.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../api/models.dart';

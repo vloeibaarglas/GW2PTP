@@ -2,7 +2,7 @@
 /// history, pickup, and listings lists.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class EmptyState extends StatelessWidget {
   final String text;

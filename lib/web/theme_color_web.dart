@@ -2,7 +2,7 @@
 /// theme_color.dart for the contract.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:web/web.dart' as web;
 
 String? _lastApplied;
